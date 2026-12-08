@@ -49,6 +49,7 @@ const fieldTokens = {
 const rowTokens = { loot: 'coin', market: 'crowns', prisoners: 'prisoners', mastery: 'mastery' };
 const token = (id, className = 'token') => {
   const image = el('img', undefined, className);
+  image.dataset.token = id;
   image.src = id + '.webp';
   image.alt = '';
   return image;
