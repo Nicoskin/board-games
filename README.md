@@ -10,6 +10,7 @@
 - Великий Западный Путь (2-е издание) — `score/great-western-trail/`
 - Звёздные империи, счётчик влияния — `score/star-realms/`
 - Каскадия — `score/cascadia/`
+- КЛАНК! Катакомбы — `score/clank-catacombs/`
 - Орлеан — `score/orleans/`
 
 **Правила** (`rules/`)

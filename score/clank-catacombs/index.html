@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#19142a">
+  <title>КЛАНК! Катакомбы — счётный лист</title>
+  <link rel="icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell">
+      <a class="back" href="../../#score">← Все счётчики</a>
+      <h1>КЛАНК! <span>Катакомбы</span></h1>
+      <p>Счётный лист</p>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="toolbar">
+      <h2>Игроки</h2>
+      <button id="history" type="button">История партий</button>
+    </div>
+    <div id="players" class="players" aria-label="Выбор игрока"></div>
+    <form id="sheet">
+      <div class="toolbar name-row">
+        <label for="name">Имя</label>
+        <input id="name" type="text" maxlength="24" autocomplete="off">
+        <button id="remove" type="button" class="quiet">Убрать игрока</button>
+      </div>
+      <div id="fields"></div>
+    </form>
+    <section class="summary" aria-labelledby="results-title">
+      <h2 id="results-title">Итоги партии</h2>
+      <p id="winner" aria-live="polite"></p>
+      <div class="table-wrap" tabindex="0" aria-label="Таблица очков">
+        <table><thead id="head"></thead><tbody id="results"></tbody></table>
+      </div>
+      <div class="actions">
+        <button id="export" type="button">Картинка-итог</button>
+        <button id="save-game" type="button">Сохранить в историю</button>
+        <button id="new-game" type="button">Новая партия</button>
+      </div>
+      <p id="notice" role="status"></p>
+    </section>
+  </main>
+  <aside class="dock" aria-label="Текущий счёт">
+    <div class="shell dock-inner"><span id="current"></span><a href="#results-title">К итогам ↓</a></div>
+  </aside>
+  <dialog id="history-dialog">
+    <div class="toolbar"><h2>История партий</h2><form method="dialog"><button>Закрыть</button></form></div>
+    <div id="history-list"></div>
+  </dialog>
+  <dialog id="image-dialog">
+    <div class="toolbar"><h2>Картинка-итог</h2><form method="dialog"><button>Закрыть</button></form></div>
+    <img id="preview" alt="Итоги партии в КЛАНК! Катакомбы">
+    <div class="actions"><a id="download" class="button" download="clank-catacombs.png">Скачать PNG</a><button type="button" id="share" hidden>Поделиться</button></div>
+  </dialog>
+</body>
+</html>
