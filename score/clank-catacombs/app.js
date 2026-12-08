@@ -41,6 +41,18 @@ const populated = game => game.players.some(p => p.outcome || Object.values(p.va
 const fmt = date => new Date(date).toLocaleString('ru-RU', {dateStyle:'short', timeStyle:'short'});
 const pendingOutcome = p => !p.outcome || (p.outcome === 'escaped' && !p.values.artifact);
 const displayTotal = (p, s) => pendingOutcome(p) ? '—' : s.total;
+const fieldTokens = {
+  artifact: 'artifact', extra: 'artifact', gold: 'coin', small: 'small', large: 'large',
+  idols: 'idols', egg: 'egg', map: 'map', cup: 'cup', crowns: 'crowns',
+  backpacks: 'backpacks', kits: 'kits', amulets: 'amulets'
+};
+const rowTokens = { loot: 'coin', market: 'crowns', prisoners: 'prisoners', mastery: 'mastery' };
+const token = (id, className = 'token') => {
+  const image = el('img', undefined, className);
+  image.src = id + '.webp';
+  image.alt = '';
+  return image;
+};
 
 function paintPlayers() {
   $('players').replaceChildren(...data.game.players.map((p, i) => {
@@ -80,7 +92,9 @@ function paintScores() {
   const scores = ps.map(calculate), wins = leaders(ps, scores);
   const result = scores[selected];
   $('outcome-hint').textContent = outcomeMessage(player(), result);
-  $('current').textContent = playerName(player(), selected) + ' · ' + displayTotal(player(), result);
+  $('current').textContent = playerName(player(), selected);
+  $('current-score').textContent = displayTotal(player(), result);
+  $('current-score').setAttribute('aria-label', 'Победные очки: ' + displayTotal(player(), result));
   const pending = ps.some(pendingOutcome);
   $('winner').textContent = pending ? 'Укажите исходы вылазок и артефакты выбравшихся игроков.'
     : !wins.length ? 'Никто не набрал очков.'
@@ -94,8 +108,14 @@ function paintScores() {
     const row = $('results').insertRow();
     const th = el('th', label);
     th.scope = 'row';
+    if (rowTokens[id]) th.prepend(token(rowTokens[id], 'token row-icon'));
     row.append(th);
-    scores.forEach((s, i) => row.append(el('td', id === 'total' ? displayTotal(ps[i], s) : (s.eligible ? s.scores[id] : '—'), id === 'total' ? 'total' : '')));
+    scores.forEach((s, i) => {
+      const cell = el('td');
+      if (id === 'total') cell.append(el('span', displayTotal(ps[i], s), 'vp'));
+      else cell.textContent = s.eligible ? s.scores[id] : '—';
+      row.append(cell);
+    });
   }
   for (const group of groups) $(group.id + '-subtotal').textContent = result.scores[group.id] + ' очк.';
 }
@@ -156,6 +176,7 @@ function buildFields() {
         return b;
       };
       stepper.append(step('−', -1, 'Уменьшить'), input, step('+', 1, 'Увеличить'));
+      if (fieldTokens[id]) row.append(token(fieldTokens[id]));
       row.append(label, stepper);
       body.append(row);
     });
@@ -246,6 +267,8 @@ $('history').addEventListener('click', () => {
 });
 
 $('export').addEventListener('click', async () => {
+  const logo = document.querySelector('.game-logo');
+  await logo.decode().catch(() => {});
   const canvas = el('canvas');
   canvas.width = 1080;
   const ps = data.game.players, scores = ps.map(calculate), wins = leaders(ps, scores);
@@ -256,11 +279,14 @@ $('export').addEventListener('click', async () => {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.fillStyle = '#ffd181';
   ctx.fillRect(0, 0, 1080, 9);
-  ctx.font = 'bold 64px Georgia';
-  ctx.fillText('КЛАНК! Катакомбы', 54, 91);
+  if (logo.naturalWidth) ctx.drawImage(logo, 54, 19, 305, 305 * logo.naturalHeight / logo.naturalWidth);
+  else {
+    ctx.font = 'bold 64px Georgia';
+    ctx.fillText('КЛАНК! Катакомбы', 54, 91);
+  }
   ctx.fillStyle = '#90e2d2';
   ctx.font = '30px system-ui';
-  ctx.fillText('Итоги партии · ' + fmt(Date.now()), 54, 143);
+  ctx.fillText('Итоги партии · ' + fmt(Date.now()), 400, 91);
   ps.forEach((p, i) => {
     const y = 174 + i * 140;
     ctx.fillStyle = '#2c2340';
@@ -269,9 +295,22 @@ $('export').addEventListener('click', async () => {
     ctx.fillRect(54, y, 6, 120);
     ctx.font = 'bold 36px system-ui';
     ctx.fillText(playerName(p, i) + (finished && wins.includes(i) ? ' ★' : ''), 80, y + 49, 780);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#ffd181';
-    ctx.fillText(displayTotal(p, scores[i]), 990, y + 49);
+    const badge = [[887,15],[981,15],[997,30],[997,55],[981,70],[887,70],[871,55],[871,30]];
+    const shade = ctx.createLinearGradient(871, y + 15, 997, y + 70);
+    shade.addColorStop(0, '#629f62');
+    shade.addColorStop(1, '#164832');
+    ctx.beginPath();
+    badge.forEach(([x, offset], j) => j ? ctx.lineTo(x, y + offset) : ctx.moveTo(x, y + offset));
+    ctx.closePath();
+    ctx.fillStyle = shade;
+    ctx.fill();
+    ctx.strokeStyle = '#a1cd83';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 34px Georgia';
+    ctx.fillStyle = '#fff8df';
+    ctx.fillText(displayTotal(p, scores[i]), 934, y + 53, 105);
     ctx.textAlign = 'left';
     ctx.font = '24px system-ui';
     ctx.fillStyle = '#fbefd8';

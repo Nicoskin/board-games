@@ -12,7 +12,7 @@
 
    Добавили новую игру — допишите её файлы в ASSETS и поднимите VERSION. */
 
-const VERSION = 'v14';
+const VERSION = 'v15';
 const APP = 'bg-app-' + VERSION;
 const MEDIA = 'bg-media';
 const FONTS = 'bg-fonts';
@@ -84,6 +84,11 @@ const ASSETS = [
   'score/white-castle-duel/img/origami-blue.png', 'score/white-castle-duel/img/origami-white.png', 'score/white-castle-duel/img/icon-192.png', 'score/white-castle-duel/img/fan.png',
   'score/clank-catacombs/', 'score/clank-catacombs/style.css', 'score/clank-catacombs/app.js',
   'score/clank-catacombs/scoring.mjs', 'score/clank-catacombs/veil.webp', 'score/clank-catacombs/icon.png',
+  'score/clank-catacombs/logo.webp', 'score/clank-catacombs/coin.webp', 'score/clank-catacombs/artifact.webp',
+  'score/clank-catacombs/mastery.webp', 'score/clank-catacombs/prisoners.webp', 'score/clank-catacombs/crowns.webp',
+  'score/clank-catacombs/amulets.webp', 'score/clank-catacombs/kits.webp', 'score/clank-catacombs/backpacks.webp',
+  'score/clank-catacombs/small.webp', 'score/clank-catacombs/large.webp', 'score/clank-catacombs/egg.webp',
+  'score/clank-catacombs/map.webp', 'score/clank-catacombs/cup.webp', 'score/clank-catacombs/idols.webp',
   'score/star-realms/app.js',
   'score/star-realms/', 'score/star-realms/style.css', 'score/star-realms/icons/apple-touch-icon.png',
   'score/star-realms/icons/icon-192.png', 'rules/7-wonders-duel.html', 'rules/castles-of-burgundy.html',
