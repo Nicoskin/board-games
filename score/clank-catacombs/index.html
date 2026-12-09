@@ -23,6 +23,10 @@
       <button id="history" type="button">История партий</button>
     </div>
     <div id="players" class="players" aria-label="Выбор игрока"></div>
+    <div id="entry-mode" class="entry-mode" role="group" aria-label="Режим заполнения">
+      <button id="mode-single" type="button" aria-pressed="true">По игрокам</button>
+      <button id="mode-all" type="button" aria-pressed="false">Все вместе</button>
+    </div>
     <form id="sheet">
       <div class="toolbar name-row">
         <label for="name">Имя</label>
@@ -46,7 +50,7 @@
     </section>
   </main>
   <aside class="dock" aria-label="Текущий счёт">
-    <div class="shell dock-inner"><span id="current"></span><span id="current-score" class="vp"></span><a href="#results-title">К итогам ↓</a></div>
+    <div class="shell dock-inner"><div id="current"></div><a href="#results-title">К итогам ↓</a></div>
   </aside>
   <dialog id="history-dialog">
     <div class="toolbar"><h2>История партий</h2><form method="dialog"><button>Закрыть</button></form></div>

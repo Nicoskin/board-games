@@ -12,6 +12,7 @@ try {
   if (saved?.game?.players?.length && Array.isArray(saved.history)) data = saved;
 } catch {}
 let selected = 0;
+const allPlayers = () => data.entryMode === 'all';
 let imageUrl;
 let imageFile;
 const player = () => data.game.players[selected];
@@ -41,6 +42,14 @@ const populated = game => game.players.some(p => p.outcome || Object.values(p.va
 const fmt = date => new Date(date).toLocaleString('ru-RU', {dateStyle:'short', timeStyle:'short'});
 const pendingOutcome = p => !p.outcome || (p.outcome === 'escaped' && !p.values.artifact);
 const displayTotal = (p, s) => pendingOutcome(p) ? '—' : s.total;
+const pointsBadge = (p, s) => {
+  const badge = el('span', displayTotal(p, s), 'vp');
+  if (badge.textContent.length > 4) badge.classList.add('long-score');
+  badge.setAttribute('aria-label', 'Победные очки: ' + badge.textContent);
+  return badge;
+};
+const scoreArtwork = new Image();
+scoreArtwork.src = 'points.svg';
 const fieldTokens = {
   artifact: 'artifact', extra: 'artifact', gold: 'coin', small: 'small', large: 'large',
   idols: 'idols', egg: 'egg', map: 'map', cup: 'cup', crowns: 'crowns',
@@ -55,16 +64,23 @@ const token = (id, className = 'token') => {
   return image;
 };
 
+function playerTag(p, i) {
+  const name = el('span', playerName(p, i), 'player-tag');
+  const dot = el('i', '', 'player-dot');
+  dot.style.setProperty('--player', p.color);
+  dot.setAttribute('aria-hidden', 'true');
+  name.prepend(dot);
+  return name;
+}
+
 function paintPlayers() {
   $('players').replaceChildren(...data.game.players.map((p, i) => {
-    const b = button(playerName(p, i), () => {
+    const b = button('', () => {
       selected = i;
       paint();
       $('players').children[i].focus();
     });
-    const dot = el('i', '', 'player-dot');
-    dot.style.setProperty('--player', p.color);
-    b.prepend(dot);
+    b.append(playerTag(p, i));
     b.setAttribute('aria-pressed', String(i === selected));
     return b;
   }));
@@ -91,11 +107,14 @@ function outcomeMessage(p, score) {
 function paintScores() {
   const ps = data.game.players;
   const scores = ps.map(calculate), wins = leaders(ps, scores);
-  const result = scores[selected];
-  $('outcome-hint').textContent = outcomeMessage(player(), result);
-  $('current').textContent = playerName(player(), selected);
-  $('current-score').textContent = displayTotal(player(), result);
-  $('current-score').setAttribute('aria-label', 'Победные очки: ' + displayTotal(player(), result));
+  const editors = editedPlayers();
+  for (const i of editors) $('outcome-hint-' + i).textContent = outcomeMessage(ps[i], scores[i]);
+  // Keep the bottom bar in the same order as the form and the results.
+  $('current').replaceChildren(...editors.map(i => {
+    const item = el('span', undefined, 'dock-score');
+    item.append(playerTag(ps[i], i), pointsBadge(ps[i], scores[i]));
+    return item;
+  }));
   const pending = ps.some(pendingOutcome);
   $('winner').textContent = pending ? 'Укажите исходы вылазок и артефакты выбравшихся игроков.'
     : !wins.length ? 'Никто не набрал очков.'
@@ -113,33 +132,88 @@ function paintScores() {
     row.append(th);
     scores.forEach((s, i) => {
       const cell = el('td');
-      if (id === 'total') cell.append(el('span', displayTotal(ps[i], s), 'vp'));
+      if (id === 'total') cell.append(pointsBadge(ps[i], s));
       else cell.textContent = s.eligible ? s.scores[id] : '—';
       row.append(cell);
     });
   }
-  for (const group of groups) $(group.id + '-subtotal').textContent = result.scores[group.id] + ' очк.';
+  for (const group of groups) {
+    $(group.id + '-subtotal').textContent = allPlayers() ? '' : scores[selected].scores[group.id] + ' очк.';
+  }
 }
 
-function buildFields() {
-  const outcome = el('div', undefined, 'outcome');
-  const label = el('label', 'Исход вылазки');
-  label.htmlFor = 'outcome';
+const editedPlayers = () => allPlayers() ? data.game.players.map((_, i) => i) : [selected];
+
+function outcomeEditor(p, i) {
+  const item = el('div', undefined, 'outcome-editor');
   const select = el('select');
-  select.id = 'outcome';
+  select.id = 'outcome-' + i;
   select.append(new Option('Выберите исход', ''), ...outcomes.map(([value, name]) => new Option(name, value)));
+  select.value = p.outcome;
+  select.setAttribute('aria-label', 'Исход вылазки · ' + playerName(p, i));
   select.addEventListener('change', () => {
-    player().outcome = select.value;
+    p.outcome = select.value;
     save();
     paintScores();
   });
   const hint = el('p', '', 'hint');
-  hint.id = 'outcome-hint';
-  outcome.append(label, select, hint);
-  $('fields').append(outcome);
+  hint.id = 'outcome-hint-' + i;
+  select.setAttribute('aria-describedby', hint.id);
+  if (allPlayers()) item.append(playerTag(p, i));
+  item.append(select, hint);
+  return item;
+}
+
+function pointEditor(p, i, id, name) {
+  const item = el('div', undefined, 'point-editor');
+  const input = el('input');
+  const accessibleName = name + ' · ' + playerName(p, i);
+  input.type = 'number';
+  input.inputMode = 'numeric';
+  input.min = 0;
+  input.max = 9999;
+  input.placeholder = '0';
+  input.value = p.values[id] || '';
+  input.setAttribute('aria-label', accessibleName);
+  input.setAttribute('aria-describedby', id + '-help');
+  const change = value => {
+    p.values[id] = Math.min(9999, Math.max(0, Math.trunc(Number(value)) || 0));
+    save();
+    paintScores();
+  };
+  input.addEventListener('input', () => change(input.value));
+  input.addEventListener('change', () => { input.value = p.values[id] || ''; });
+  const step = (symbol, delta, verb) => {
+    const b = button(symbol, () => {
+      change((p.values[id] || 0) + delta);
+      input.value = p.values[id] || '';
+    });
+    b.setAttribute('aria-label', verb + ' · ' + accessibleName);
+    return b;
+  };
+  const stepper = el('div', undefined, 'stepper');
+  stepper.append(step('−', -1, 'Уменьшить'), input, step('+', 1, 'Увеличить'));
+  if (allPlayers()) item.append(playerTag(p, i));
+  item.append(stepper);
+  return item;
+}
+
+function buildFields() {
+  const fields = $('fields');
+  const openGroups = new Map([...fields.querySelectorAll('details')].map(d => [d.dataset.group, d.open]));
+  fields.replaceChildren();
+  fields.classList.toggle('all-players', allPlayers());
+  const editors = editedPlayers();
+  const ps = data.game.players;
+  const outcome = el('div', undefined, 'outcome');
+  const outcomesGrid = el('div', undefined, 'outcomes-grid');
+  outcomesGrid.append(...editors.map(i => outcomeEditor(ps[i], i)));
+  outcome.append(el('h3', 'Исход вылазки'), outcomesGrid);
+  fields.append(outcome);
   for (const group of groups) {
     const details = el('details');
-    details.open = Boolean(group.open);
+    details.dataset.group = group.id;
+    details.open = openGroups.get(group.id) ?? Boolean(group.open);
     const summary = el('summary', group.label);
     const subtotal = el('span');
     subtotal.id = group.id + '-subtotal';
@@ -147,38 +221,16 @@ function buildFields() {
     const body = el('div', undefined, 'group-body');
     group.fields.forEach(([id, name, help]) => {
       const row = el('div', undefined, 'field');
-      const label = el('label', name);
-      label.htmlFor = id;
+      const label = el('div', name, 'field-caption');
       const description = el('small', help);
       description.id = id + '-help';
       label.append(description);
-      const input = el('input');
-      input.id = id;
-      input.type = 'number';
-      input.inputMode = 'numeric';
-      input.min = 0;
-      input.max = 9999;
-      input.placeholder = '0';
-      input.setAttribute('aria-describedby', description.id);
-      const change = value => {
-        player().values[id] = Math.min(9999, Math.max(0, Math.trunc(Number(value)) || 0));
-        save();
-        paintScores();
-      };
-      input.addEventListener('input', () => change(input.value));
-      input.addEventListener('change', () => { input.value = player().values[id] || ''; });
-      const stepper = el('div', undefined, 'stepper');
-      const step = (symbol, delta, verb) => {
-        const b = button(symbol, () => {
-          change((player().values[id] || 0) + delta);
-          input.value = player().values[id] || '';
-        });
-        b.setAttribute('aria-label', verb + ' · ' + name);
-        return b;
-      };
-      stepper.append(step('−', -1, 'Уменьшить'), input, step('+', 1, 'Увеличить'));
-      if (fieldTokens[id]) row.append(token(fieldTokens[id]));
-      row.append(label, stepper);
+      const heading = el('div', undefined, 'field-heading');
+      if (fieldTokens[id]) heading.append(token(fieldTokens[id]));
+      heading.append(label);
+      const inputs = el('div', undefined, 'points-grid');
+      inputs.append(...editors.map(i => pointEditor(ps[i], i, id, name)));
+      row.append(heading, inputs);
       body.append(row);
     });
     details.append(summary, body);
@@ -187,11 +239,21 @@ function buildFields() {
 }
 
 function paint() {
+  $('mode-single').setAttribute('aria-pressed', String(!allPlayers()));
+  $('mode-all').setAttribute('aria-pressed', String(allPlayers()));
   paintPlayers();
   $('name').value = player().name;
-  $('outcome').value = player().outcome;
-  for (const group of groups) for (const [id] of group.fields) $(id).value = player().values[id] || '';
+  buildFields();
   paintScores();
+}
+
+for (const mode of ['single', 'all']) {
+  $('mode-' + mode).addEventListener('click', () => {
+    if (allPlayers() === (mode === 'all')) return;
+    data.entryMode = mode;
+    save();
+    paint();
+  });
 }
 
 function archive() {
@@ -210,6 +272,7 @@ $('name').addEventListener('input', () => {
   player().name = $('name').value;
   save();
   paintPlayers();
+  buildFields();
   paintScores();
 });
 $('remove').addEventListener('click', () => {
@@ -269,7 +332,7 @@ $('history').addEventListener('click', () => {
 
 $('export').addEventListener('click', async () => {
   const logo = document.querySelector('.game-logo');
-  await logo.decode().catch(() => {});
+  await Promise.all([logo, scoreArtwork].map(image => image.decode().catch(() => {})));
   const canvas = el('canvas');
   canvas.width = 1080;
   const ps = data.game.players, scores = ps.map(calculate), wins = leaders(ps, scores);
@@ -296,22 +359,11 @@ $('export').addEventListener('click', async () => {
     ctx.fillRect(54, y, 6, 120);
     ctx.font = 'bold 36px system-ui';
     ctx.fillText(playerName(p, i) + (finished && wins.includes(i) ? ' ★' : ''), 80, y + 49, 780);
-    const badge = [[887,15],[981,15],[997,30],[997,55],[981,70],[887,70],[871,55],[871,30]];
-    const shade = ctx.createLinearGradient(871, y + 15, 997, y + 70);
-    shade.addColorStop(0, '#629f62');
-    shade.addColorStop(1, '#164832');
-    ctx.beginPath();
-    badge.forEach(([x, offset], j) => j ? ctx.lineTo(x, y + offset) : ctx.moveTo(x, y + offset));
-    ctx.closePath();
-    ctx.fillStyle = shade;
-    ctx.fill();
-    ctx.strokeStyle = '#a1cd83';
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    if (scoreArtwork.naturalWidth) ctx.drawImage(scoreArtwork, 919, y + 5, 76, 76);
     ctx.textAlign = 'center';
     ctx.font = 'bold 34px Georgia';
     ctx.fillStyle = '#fff8df';
-    ctx.fillText(displayTotal(p, scores[i]), 934, y + 53, 105);
+    ctx.fillText(displayTotal(p, scores[i]), 957, y + 55, 59);
     ctx.textAlign = 'left';
     ctx.font = '24px system-ui';
     ctx.fillStyle = '#fbefd8';
@@ -336,6 +388,5 @@ $('export').addEventListener('click', async () => {
 });
 $('share').addEventListener('click', () => navigator.share({files:[imageFile]}).catch(() => {}));
 
-buildFields();
 paint();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('../../sw.js').catch(() => {});
