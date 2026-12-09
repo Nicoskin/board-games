@@ -42,6 +42,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .players [aria-pressed="true"], .entry-mode [aria-pressed="true"], #new-game { color: #221629; background: var(--gold); border-color: var(--gold); }
 .entry-mode { display: flex; gap: 4px; padding: 4px; margin-bottom: 12px; width: fit-content; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .entry-mode button { background: transparent; border-color: transparent; }
+.expansion { display: flex; align-items: center; gap: 8px; width: fit-content; margin-bottom: 12px; color: var(--teal); cursor: pointer; }
+.expansion input { accent-color: var(--teal); width: 18px; min-height: 0; height: 18px; }
+.point-choice { width: 100%; }
 .player-tag { display: inline-flex; align-items: center; min-width: 0; gap: .35em; }
 .player-dot { display: inline-block; width: .66em; height: .66em; margin-right: .4em; border-radius: 50%; background: var(--player); border: 1px solid #211828; }
 .player-tag .player-dot { flex: none; margin: 0; }

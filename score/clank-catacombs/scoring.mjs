@@ -33,8 +33,8 @@ export const groups = [
     ['shrines', 'Дорожные святилища', 'Сколько святилищ вы отметили']
   ] },
   { id: 'cards', label: 'Карты', fields: [
-    ['cardPoints', 'Очки за карты', 'Сложите очки всех карт в руке, колоде и сбросе, включая бонусы и фолианты'],
-    ['tomes', 'Тайные фолианты', 'Количество карт нужно для бонуса Чародейки']
+    ['cardPoints', 'Очки за карты', 'Очки за карты колоды, руки, сброса и лодки. Карты судьбы внесите отдельно'],
+    ['tomes', 'Тайные фолианты', 'Количество карт, включая те, что считаются фолиантами. Книги мёртвых внесите отдельно']
   ] }
 ];
 export const outcomes = [
@@ -43,32 +43,74 @@ export const outcomes = [
   ['deep', 'Потерял сознание в недрах']
 ];
 
-export function calculate(player) {
+export const underworld = {
+  id: 'underworld', label: 'Преисподняя', fields: [
+    ['cerberus', 'Трофей Цербера', 'Бонусный артефакт на 3 очка. В поля артефактов его не заносите', 0,
+      [[0, 'Нет'], [1, 'Есть']]],
+    ['enhancer', 'Усилитель артефакта', 'Умножает ценность самого дорогого артефакта с округлением вверх', 0,
+      [[0, 'Нет'], [1.5, '×1,5'], [2, '×2']]],
+    ['silver', 'Сребреники', 'Сумма номиналов без заначек', 1],
+    ['stash', 'Заначки', 'По 4 очка за неиспользованный жетон', 4],
+    ['deadBook', 'Книги мёртвых', 'По 5 очков. Считаются «Тайными фолиантами»', 5],
+    ['chute', 'Жёлобы в преисподнюю', 'По 1 очку за неиспользованный жетон', 1],
+    ['darkIron', 'Слитки тёмного железа', 'По 2 очка за неиспользованный жетон', 2],
+    ['faithful', 'Верные', 'По 1 очку за пленника', 1],
+    ['myrmidon', 'Призрачные мирмидоны', 'По 1 очку за пленника', 1],
+    ['archivist', 'Имп-архивариус', 'Очки за каждый фолиант, включая Книги мёртвых', 0,
+      [[0, 'Нет'], [3, '3 за фолиант'], [4, '4 за фолиант']]],
+    ['lantern', 'Речные фонари', 'По 5 очков. Оставшиеся сребреники внесите отдельно', 5],
+    ['gloves', 'Перчатки судьбы', 'По 6 очков', 6],
+    ['boat', 'Речная лодка', '8 очков за жетон', 8, [[0, 'Нет'], [1, 'Есть']]],
+    ['boatCards', 'Карты под лодкой', 'Количество карт. Их очки добавьте в «Карты», а фолианты внесите в число фолиантов'],
+    ['windBoots', 'Сапоги ветра', 'По 1 очку', 1],
+    ['jesterHat', 'Шутовской колпак', 'Считается короной. Даёт 7 очков за каждое «Препятствие»', 0, [[0, 'Нет'], [1, 'Есть']]],
+    ['stumbles', 'Карты «Препятствие»', 'Количество, включая карты под лодкой'],
+    ['fate', 'Очки за карты судьбы', 'Сумма очков по условиям ваших карт судьбы']
+  ]
+};
+
+function bestArtifact(player, withUnderworld) {
+  const { artifact = 0, cerberus = 0 } = player.values;
+  return Math.max(artifact, withUnderworld && cerberus ? 3 : 0);
+}
+
+export function calculate(player, withUnderworld = false) {
   const values = player.values;
   const n = key => values[key] || 0;
-  const fixed = id => groups.find(group => group.id === id).fields.reduce(
+  const fixed = group => group.fields.reduce(
     (total, [key, , , rate]) => total + n(key) * (rate || 0), 0
   );
   const prisonerCount = groups.find(group => group.id === 'prisoners').fields
-    .filter(([key]) => key !== 'shrines').reduce((total, [key]) => total + n(key), 0);
-  const mastery = player.outcome === 'escaped' && n('artifact') > 0 ? 20 : 0;
+    .filter(([key]) => key !== 'shrines').reduce((total, [key]) => total + n(key), 0)
+    + (withUnderworld ? n('faithful') + n('myrmidon') : 0);
+  const artifact = bestArtifact(player, withUnderworld);
+  const mastery = player.outcome === 'escaped' && artifact > 0 ? 20 : 0;
+  const tomes = n('tomes') + (withUnderworld ? n('deadBook') : 0);
+  const enhancer = withUnderworld && [1.5, 2].includes(n('enhancer')) ? n('enhancer') : 1;
+  const enhancedArtifact = Math.ceil(artifact * enhancer);
   const scores = {
-    loot: n('artifact') + n('extra') + n('gold') + fixed('loot'),
-    market: n('crowns') + n('other') + fixed('market'),
-    prisoners: fixed('prisoners') + n('warrior') * prisonerCount + n('monk') * n('shrines')
+    loot: n('artifact') + n('extra') + n('gold') + fixed(groups[0]),
+    market: n('crowns') + n('other') + fixed(groups[1]),
+    prisoners: fixed(groups[2]) + n('warrior') * prisonerCount + n('monk') * n('shrines')
       + (mastery ? 5 * n('mayor') : 0) + (n('idols') || n('monkey') ? 5 * n('primatologist') : 0)
-      + (n('crowns') ? 5 * n('royal') : 0) + (n('tomes') >= 2 ? 5 * n('sorceress') : 0),
+      + (n('crowns') || (withUnderworld && n('jesterHat')) ? 5 * n('royal') : 0)
+      + (tomes >= 2 ? 5 * n('sorceress') : 0),
     cards: n('cardPoints'),
     mastery
   };
-  const eligible = n('artifact') > 0 && ['escaped', 'safe'].includes(player.outcome);
-  return { scores, eligible, total: eligible ? Object.values(scores).reduce((a, b) => a + b, 0) : 0 };
+  if (withUnderworld) {
+    scores.underworld = fixed(underworld) + (n('cerberus') ? 3 : 0)
+      + enhancedArtifact - artifact + n('archivist') * tomes
+      + (n('boat') ? n('boatCards') : 0) + (n('jesterHat') ? 7 * n('stumbles') : 0) + n('fate');
+  }
+  const eligible = artifact > 0 && ['escaped', 'safe'].includes(player.outcome);
+  return { scores, eligible, artifact, enhancedArtifact, total: eligible ? Object.values(scores).reduce((a, b) => a + b, 0) : 0 };
 }
 
-export function leaders(players, scores) {
-  const ranked = players.map((player, index) => ({
-    index, ...scores[index], artifact: player.values.artifact || 0
-  })).filter(p => p.eligible).sort((a, b) => b.total - a.total || b.artifact - a.artifact);
+export function leaders(scores) {
+  const compare = (a, b) => b.total - a.total || b.enhancedArtifact - a.enhancedArtifact || b.artifact - a.artifact;
+  const ranked = scores.map((score, index) => ({ index, ...score }))
+    .filter(p => p.eligible).sort(compare);
   const first = ranked[0];
-  return first ? ranked.filter(p => p.total === first.total && p.artifact === first.artifact).map(p => p.index) : [];
+  return first ? ranked.filter(p => compare(p, first) === 0).map(p => p.index) : [];
 }

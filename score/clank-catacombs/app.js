@@ -1,8 +1,7 @@
-import { groups, outcomes, calculate, leaders } from './scoring.mjs';
+import { groups, outcomes, underworld, calculate, leaders } from './scoring.mjs?v=18';
 
 const $ = id => document.getElementById(id);
 const colors = ['#7bd9ec', '#f4ad70', '#96d78a', '#f3d37b', '#c4a0ff', '#f69eaa'];
-const scoreRows = [...groups.map(({id, label}) => [id, label]), ['mastery', 'Мастерство']];
 const key = 'clank-catacombs-v1';
 const makePlayer = i => ({ name: 'Игрок ' + (i + 1), color: colors[i], outcome: '', values: {} });
 const freshGame = () => ({ id: null, players: [makePlayer(0), makePlayer(1)] });
@@ -13,6 +12,8 @@ try {
 } catch {}
 let selected = 0;
 const allPlayers = () => data.entryMode === 'all';
+const activeGroups = () => data.game.underworld ? [...groups, underworld] : groups;
+const scoreFor = (p, game = data.game) => calculate(p, game.underworld);
 let imageUrl;
 let imageFile;
 const player = () => data.game.players[selected];
@@ -40,8 +41,8 @@ const button = (label, action) => {
 const playerName = (p, i) => p.name.trim() || 'Игрок ' + (i + 1);
 const populated = game => game.players.some(p => p.outcome || Object.values(p.values).some(Boolean));
 const fmt = date => new Date(date).toLocaleString('ru-RU', {dateStyle:'short', timeStyle:'short'});
-const pendingOutcome = p => !p.outcome || (p.outcome === 'escaped' && !p.values.artifact);
-const displayTotal = (p, s) => pendingOutcome(p) ? '—' : s.total;
+const pendingOutcome = (p, score) => !p.outcome || (p.outcome === 'escaped' && !score.artifact);
+const displayTotal = (p, s) => pendingOutcome(p, s) ? '—' : s.total;
 const pointsBadge = (p, s) => {
   const badge = el('span', displayTotal(p, s), 'vp');
   if (badge.textContent.length > 4) badge.classList.add('long-score');
@@ -100,13 +101,14 @@ function paintPlayers() {
 function outcomeMessage(p, score) {
   if (!p.outcome) return 'Укажите исход вылазки, чтобы засчитать очки.';
   if (p.outcome === 'deep') return 'Потеря сознания в недрах — 0 очков.';
-  if (!p.values.artifact) return 'Без артефакта добыча не засчитывается.';
+  if (p.outcome === 'underworld') return 'Потеря сознания в преисподней — 0 очков.';
+  if (!score.artifact) return 'Без артефакта добыча не засчитывается.';
   return score.scores.mastery ? 'Жетон мастерства · +20 очков.' : 'Добыча засчитывается. Жетона мастерства нет.';
 }
 
 function paintScores() {
   const ps = data.game.players;
-  const scores = ps.map(calculate), wins = leaders(ps, scores);
+  const scores = ps.map(p => scoreFor(p)), wins = leaders(scores);
   const editors = editedPlayers();
   for (const i of editors) $('outcome-hint-' + i).textContent = outcomeMessage(ps[i], scores[i]);
   // Keep the bottom bar in the same order as the form and the results.
@@ -115,7 +117,7 @@ function paintScores() {
     item.append(playerTag(ps[i], i), pointsBadge(ps[i], scores[i]));
     return item;
   }));
-  const pending = ps.some(pendingOutcome);
+  const pending = ps.some((p, i) => pendingOutcome(p, scores[i]));
   $('winner').textContent = pending ? 'Укажите исходы вылазок и артефакты выбравшихся игроков.'
     : !wins.length ? 'Никто не набрал очков.'
     : wins.length > 1 ? 'Ничья · ' + wins.map(i => playerName(ps[i], i)).join(', ')
@@ -124,6 +126,7 @@ function paintScores() {
   const header = $('head').insertRow();
   header.append(el('th', 'Категория'), ...ps.map(playerName).map(name => el('th', name)));
   $('results').replaceChildren();
+  const scoreRows = [...activeGroups().map(({ id, label }) => [id, label]), ['mastery', 'Мастерство']];
   for (const [id, label] of [...scoreRows, ['total', 'Всего']]) {
     const row = $('results').insertRow();
     const th = el('th', label);
@@ -137,7 +140,7 @@ function paintScores() {
       row.append(cell);
     });
   }
-  for (const group of groups) {
+  for (const group of activeGroups()) {
     $(group.id + '-subtotal').textContent = allPlayers() ? '' : scores[selected].scores[group.id] + ' очк.';
   }
 }
@@ -149,6 +152,9 @@ function outcomeEditor(p, i) {
   const select = el('select');
   select.id = 'outcome-' + i;
   select.append(new Option('Выберите исход', ''), ...outcomes.map(([value, name]) => new Option(name, value)));
+  if (data.game.underworld || p.outcome === 'underworld') {
+    select.append(new Option('Потерял сознание в преисподней', 'underworld'));
+  }
   select.value = p.outcome;
   select.setAttribute('aria-label', 'Исход вылазки · ' + playerName(p, i));
   select.addEventListener('change', () => {
@@ -164,10 +170,25 @@ function outcomeEditor(p, i) {
   return item;
 }
 
-function pointEditor(p, i, id, name) {
+function pointEditor(p, i, id, name, choices) {
   const item = el('div', undefined, 'point-editor');
-  const input = el('input');
   const accessibleName = name + ' · ' + playerName(p, i);
+  if (allPlayers()) item.append(playerTag(p, i));
+  if (choices) {
+    const select = el('select', undefined, 'point-choice');
+    select.append(...choices.map(([value, label]) => new Option(label, value)));
+    select.value = p.values[id] || 0;
+    select.setAttribute('aria-label', accessibleName);
+    select.setAttribute('aria-describedby', id + '-help');
+    select.addEventListener('change', () => {
+      p.values[id] = Number(select.value);
+      save();
+      paintScores();
+    });
+    item.append(select);
+    return item;
+  }
+  const input = el('input');
   input.type = 'number';
   input.inputMode = 'numeric';
   input.min = 0;
@@ -193,7 +214,6 @@ function pointEditor(p, i, id, name) {
   };
   const stepper = el('div', undefined, 'stepper');
   stepper.append(step('−', -1, 'Уменьшить'), input, step('+', 1, 'Увеличить'));
-  if (allPlayers()) item.append(playerTag(p, i));
   item.append(stepper);
   return item;
 }
@@ -210,7 +230,7 @@ function buildFields() {
   outcomesGrid.append(...editors.map(i => outcomeEditor(ps[i], i)));
   outcome.append(el('h3', 'Исход вылазки'), outcomesGrid);
   fields.append(outcome);
-  for (const group of groups) {
+  for (const group of activeGroups()) {
     const details = el('details');
     details.dataset.group = group.id;
     details.open = openGroups.get(group.id) ?? Boolean(group.open);
@@ -219,7 +239,7 @@ function buildFields() {
     subtotal.id = group.id + '-subtotal';
     summary.append(subtotal);
     const body = el('div', undefined, 'group-body');
-    group.fields.forEach(([id, name, help]) => {
+    group.fields.forEach(([id, name, help, , choices]) => {
       const row = el('div', undefined, 'field');
       const label = el('div', name, 'field-caption');
       const description = el('small', help);
@@ -229,7 +249,7 @@ function buildFields() {
       if (fieldTokens[id]) heading.append(token(fieldTokens[id]));
       heading.append(label);
       const inputs = el('div', undefined, 'points-grid');
-      inputs.append(...editors.map(i => pointEditor(ps[i], i, id, name)));
+      inputs.append(...editors.map(i => pointEditor(ps[i], i, id, name, choices)));
       row.append(heading, inputs);
       body.append(row);
     });
@@ -241,11 +261,18 @@ function buildFields() {
 function paint() {
   $('mode-single').setAttribute('aria-pressed', String(!allPlayers()));
   $('mode-all').setAttribute('aria-pressed', String(allPlayers()));
+  $('underworld').checked = Boolean(data.game.underworld);
   paintPlayers();
   $('name').value = player().name;
   buildFields();
   paintScores();
 }
+
+$('underworld').addEventListener('change', event => {
+  data.game.underworld = event.target.checked;
+  save();
+  paint();
+});
 
 for (const mode of ['single', 'all']) {
   $('mode-' + mode).addEventListener('click', () => {
@@ -289,7 +316,10 @@ $('save-game').addEventListener('click', () => {
 $('new-game').addEventListener('click', () => {
   if (!confirm('Начать новую партию? Заполненный лист сохранится в истории.')) return;
   if (populated(data.game) && !archive()) return;
-  data.game = { id: null, players: data.game.players.map(p => ({ ...p, outcome: '', values: {} })) };
+  data.game = {
+    id: null, underworld: data.game.underworld,
+    players: data.game.players.map(p => ({ ...p, outcome: '', values: {} }))
+  };
   $('notice').textContent = '';
   save();
   paint();
@@ -303,7 +333,7 @@ function paintHistory() {
   for (const entry of data.history) {
     const item = el('article', undefined, 'history-entry');
     item.append(el('h3', fmt(entry.date)), el('p', entry.game.players.map(
-      (p, i) => playerName(p, i) + ' · ' + displayTotal(p, calculate(p))
+      (p, i) => playerName(p, i) + ' · ' + displayTotal(p, scoreFor(p, entry.game))
     ).join('   /   ')));
     const actions = el('div', undefined, 'actions');
     actions.append(button('Открыть', () => {
@@ -335,8 +365,8 @@ $('export').addEventListener('click', async () => {
   await Promise.all([logo, scoreArtwork].map(image => image.decode().catch(() => {})));
   const canvas = el('canvas');
   canvas.width = 1080;
-  const ps = data.game.players, scores = ps.map(calculate), wins = leaders(ps, scores);
-  const finished = !ps.some(pendingOutcome);
+  const ps = data.game.players, scores = ps.map(p => scoreFor(p)), wins = leaders(scores);
+  const finished = !ps.some((p, i) => pendingOutcome(p, scores[i]));
   canvas.height = 215 + ps.length * 140;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#171122';
@@ -371,6 +401,7 @@ $('export').addEventListener('click', async () => {
       ? 'Добыча ' + scores[i].scores.loot + '   ·   Рынок ' + scores[i].scores.market
         + '   ·   Пленники ' + scores[i].scores.prisoners + '   ·   Карты ' + scores[i].scores.cards
         + '   ·   Мастерство ' + scores[i].scores.mastery
+        + (data.game.underworld ? '   ·   Преисподняя ' + scores[i].scores.underworld : '')
       : outcomeMessage(p, scores[i]);
     ctx.fillText(line, 80, y + 91, 910);
   });

@@ -12,7 +12,7 @@
 
    Добавили новую игру — допишите её файлы в ASSETS и поднимите VERSION. */
 
-const VERSION = 'v17';
+const VERSION = 'v18';
 const APP = 'bg-app-' + VERSION;
 const MEDIA = 'bg-media';
 const FONTS = 'bg-fonts';
@@ -82,9 +82,9 @@ const ASSETS = [
   'score/white-castle-duel/img/coin.png', 'score/white-castle-duel/img/seal.png', 'score/white-castle-duel/img/food.png', 'score/white-castle-duel/img/iron.png',
   'score/white-castle-duel/img/pearl.png', 'score/white-castle-duel/img/flag.png', 'score/white-castle-duel/img/katana.png', 'score/white-castle-duel/img/kabuto.png',
   'score/white-castle-duel/img/origami-blue.png', 'score/white-castle-duel/img/origami-white.png', 'score/white-castle-duel/img/icon-192.png', 'score/white-castle-duel/img/fan.png',
-  'score/clank-catacombs/', 'score/clank-catacombs/style.css', 'score/clank-catacombs/app.js',
+  'score/clank-catacombs/', 'score/clank-catacombs/style.css?v=18', 'score/clank-catacombs/app.js?v=18',
   'score/clank-catacombs/points.svg',
-  'score/clank-catacombs/scoring.mjs', 'score/clank-catacombs/veil.webp', 'score/clank-catacombs/icon.png',
+  'score/clank-catacombs/scoring.mjs?v=18', 'score/clank-catacombs/veil.webp', 'score/clank-catacombs/icon.png',
   'score/clank-catacombs/logo.webp', 'score/clank-catacombs/coin.webp', 'score/clank-catacombs/artifact.webp',
   'score/clank-catacombs/mastery.webp', 'score/clank-catacombs/prisoners.webp', 'score/clank-catacombs/crowns.webp',
   'score/clank-catacombs/amulets.webp', 'score/clank-catacombs/kits.webp', 'score/clank-catacombs/backpacks.webp',
