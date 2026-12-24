@@ -19,6 +19,7 @@
 - Дюна. Империя. Восстание, все 4 буклета — `rules/dune-imperium-uprising.html` (собирается скриптом `rules/tools/build_dune.py`)
 - Замки Бургундии со всеми дополнениями — `rules/castles-of-burgundy.html`
 - Каскадия — `rules/cascadia.html`
+- Санторини (второе издание), правила и раздача карт 32 богов — `rules/santorini.html`
 
 ## Публикация на GitHub Pages
 
